@@ -1,14 +1,68 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Giso Kleinmann</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: #222;
+      background: #fff;
+      line-height: 1.6;
+    }
+    main {
+      max-width: 560px;
+      margin: 0 auto;
+      padding: 80px 24px;
+    }
+    h1 {
+      font-size: 1.8rem;
+      font-weight: 600;
+      margin: 0 0 48px;
+    }
+    h2 {
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #707070;
+      margin: 40px 0 8px;
+    }
+    ul { list-style: none; padding: 0; margin: 0; }
+    li { border-top: 1px solid #eee; }
+    li:last-child { border-bottom: 1px solid #eee; }
+    a {
+      display: flex;
+      justify-content: space-between;
+      padding: 14px 0;
+      color: #222;
+      text-decoration: none;
+    }
+    a span { color: #707070; }
+    a:hover, a:focus-visible { color: #0b5cad; }
+  </style>
+</head>
+<body>
   <main>
     <h1>Giso Kleinmann</h1>
 
     <h2>Office</h2>
     <ul>
-      <li><a href="https://outlook.office.com/mail/">Outlook <span>→</span></a></li>
-      <li><a href="https://www.office.com/launch/excel">Excel <span>→</span></a></li>
+      <li><a href="https://outlook.office.com/mail/">Outlook <span aria-hidden="true">→</span></a></li>
+      <li><a href="https://www.office.com/launch/excel">Excel <span aria-hidden="true">→</span></a></li>
     </ul>
 
     <h2>Profil</h2>
     <ul>
-      <li><a href="https://www.linkedin.com/in/giso-kleinmann">LinkedIn <span>→</span></a></li>
+      <li><a href="https://www.linkedin.com/in/giso-kleinmann">LinkedIn <span aria-hidden="true">→</span></a></li>
+    </ul>
+
+    <h2>Projekte</h2>
+    <ul>
+      <li><a href="/BMS8/">3D-Hausmodell <span aria-hidden="true">→</span></a></li>
     </ul>
   </main>
+</body>
+</html>
