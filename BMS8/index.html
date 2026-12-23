@@ -1,68 +1,138 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Giso Kleinmann</title>
-  <style>
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      color: #222;
-      background: #fff;
-      line-height: 1.6;
-    }
-    main {
-      max-width: 560px;
-      margin: 0 auto;
-      padding: 80px 24px;
-    }
-    h1 {
-      font-size: 1.8rem;
-      font-weight: 600;
-      margin: 0 0 48px;
-    }
-    h2 {
-      font-size: 0.8rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: #707070;
-      margin: 40px 0 8px;
-    }
-    ul { list-style: none; padding: 0; margin: 0; }
-    li { border-top: 1px solid #eee; }
-    li:last-child { border-bottom: 1px solid #eee; }
-    a {
-      display: flex;
-      justify-content: space-between;
-      padding: 14px 0;
-      color: #222;
-      text-decoration: none;
-    }
-    a span { color: #707070; }
-    a:hover, a:focus-visible { color: #0b5cad; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>BMS 8</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: system-ui, sans-serif; }
+  canvas { display: block; }
+  #ui { position: absolute; left: 16px; right: 16px; bottom: 16px; display: flex; gap: 12px; align-items: center;
+        color: #fff; background: rgba(0,0,0,.35); padding: 10px 14px; border-radius: 10px; }
+  #ui input { flex: 1; }
+  #time { min-width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
+</style>
 </head>
 <body>
-  <main>
-    <h1>Giso Kleinmann</h1>
+<div id="ui"><span>Uhrzeit</span><input id="slider" type="range" min="0" max="1439" step="1"><span id="time"></span></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-    <h2>Office</h2>
-    <ul>
-      <li><a href="https://outlook.office.com/mail/">Outlook <span aria-hidden="true">→</span></a></li>
-      <li><a href="https://www.office.com/launch/excel">Excel <span aria-hidden="true">→</span></a></li>
-    </ul>
+// Geometrie (Einheit m, x Ost, y oben, z Süd)
+const MODEL = {"elemente":[{"typ":"boden","x":0.0,"y":0.075,"z":0.0,"breite":10.615,"hoehe":0.15,"tiefe":10.49,"farbe":"#5f6264"},{"typ":"boden","x":0.0,"y":3.175,"z":0.25,"breite":11.615,"hoehe":0.15,"tiefe":10.99,"farbe":"#c9a877"},{"typ":"wand","x":-0.005,"y":-1.3,"z":-5.06,"breite":10.605,"hoehe":2.6,"tiefe":0.37,"farbe":"#c9c6bf"},{"typ":"wand","x":-0.005,"y":-1.3,"z":5.05,"breite":10.605,"hoehe":2.6,"tiefe":0.37,"farbe":"#c9c6bf"},{"typ":"wand","x":-5.123,"y":-1.3,"z":-0.005,"breite":0.37,"hoehe":2.6,"tiefe":9.74,"farbe":"#c9c6bf"},{"typ":"wand","x":5.113,"y":-1.3,"z":-0.005,"breite":0.37,"hoehe":2.6,"tiefe":9.74,"farbe":"#c9c6bf"},{"typ":"wand","x":0.0,"y":1.625,"z":-5.062,"breite":10.615,"hoehe":2.95,"tiefe":0.365,"farbe":"#f1efe9"},{"typ":"wand","x":0.0,"y":1.625,"z":5.063,"breite":10.615,"hoehe":2.95,"tiefe":0.365,"farbe":"#f1efe9"},{"typ":"wand","x":-5.125,"y":1.625,"z":0.0,"breite":0.365,"hoehe":2.95,"tiefe":9.76,"farbe":"#f1efe9"},{"typ":"wand","x":5.125,"y":1.625,"z":0.0,"breite":0.365,"hoehe":2.95,"tiefe":9.76,"farbe":"#f1efe9"},{"typ":"wand","x":0.0,"y":4.7,"z":-5.062,"breite":11.615,"hoehe":2.9,"tiefe":0.365,"farbe":"#f1efe9"},{"typ":"wand","x":0.0,"y":4.7,"z":5.563,"breite":11.615,"hoehe":2.9,"tiefe":0.365,"farbe":"#f1efe9"},{"typ":"wand","x":-5.625,"y":4.7,"z":0.25,"breite":0.365,"hoehe":2.9,"tiefe":10.26,"farbe":"#f1efe9"},{"typ":"wand","x":5.625,"y":4.7,"z":0.25,"breite":0.365,"hoehe":2.9,"tiefe":10.26,"farbe":"#f1efe9"},{"typ":"fenster","x":4.092,"y":1.925,"z":-5.062,"breite":0.9,"hoehe":1.05,"tiefe":0.405,"farbe":"#9fb9c6"},{"typ":"fenster","x":-2.688,"y":1.3,"z":5.063,"breite":4.01,"hoehe":2.3,"tiefe":0.405,"farbe":"#9fb9c6"},{"typ":"fenster","x":2.188,"y":1.3,"z":5.063,"breite":4.01,"hoehe":2.3,"tiefe":0.405,"farbe":"#9fb9c6"},{"typ":"fenster","x":-5.125,"y":1.3,"z":-2.945,"breite":0.405,"hoehe":2.3,"tiefe":2.6,"farbe":"#9fb9c6"},{"typ":"fenster","x":-5.125,"y":1.3,"z":2.605,"breite":0.405,"hoehe":2.3,"tiefe":4.0,"farbe":"#9fb9c6"},{"typ":"fenster","x":5.125,"y":1.557,"z":2.395,"breite":0.405,"hoehe":0.925,"tiefe":2.36,"farbe":"#9fb9c6"},{"typ":"fenster","x":-1.608,"y":4.3,"z":-5.062,"breite":0.8,"hoehe":2.1,"tiefe":0.405,"farbe":"#9fb9c6"},{"typ":"fenster","x":0.242,"y":4.3,"z":-5.062,"breite":0.9,"hoehe":2.1,"tiefe":0.405,"farbe":"#9fb9c6"},{"typ":"fenster","x":4.802,"y":4.8,"z":-5.062,"breite":1.01,"hoehe":1.1,"tiefe":0.405,"farbe":"#9fb9c6"},{"typ":"fenster","x":-3.822,"y":4.3,"z":5.563,"breite":1.73,"hoehe":2.1,"tiefe":0.405,"farbe":"#9fb9c6"},{"typ":"fenster","x":-0.253,"y":4.3,"z":5.563,"breite":2.21,"hoehe":2.1,"tiefe":0.405,"farbe":"#9fb9c6"},{"typ":"fenster","x":3.278,"y":4.3,"z":5.563,"breite":1.71,"hoehe":2.1,"tiefe":0.405,"farbe":"#9fb9c6"},{"typ":"fenster","x":-5.625,"y":4.3,"z":-3.36,"breite":0.405,"hoehe":2.1,"tiefe":1.75,"farbe":"#9fb9c6"},{"typ":"fenster","x":-5.625,"y":4.6,"z":-0.065,"breite":0.405,"hoehe":1.7,"tiefe":2.4,"farbe":"#9fb9c6"},{"typ":"fenster","x":-5.625,"y":4.3,"z":3.755,"breite":0.405,"hoehe":2.1,"tiefe":1.7,"farbe":"#9fb9c6"},{"typ":"fenster","x":5.625,"y":4.8,"z":-3.877,"breite":0.405,"hoehe":1.1,"tiefe":1.755,"farbe":"#9fb9c6"},{"typ":"fenster","x":5.625,"y":4.8,"z":-1.745,"breite":0.405,"hoehe":1.1,"tiefe":1.01,"farbe":"#9fb9c6"},{"typ":"fenster","x":5.625,"y":4.8,"z":0.045,"breite":0.405,"hoehe":1.1,"tiefe":0.98,"farbe":"#9fb9c6"},{"typ":"fenster","x":5.625,"y":4.3,"z":3.605,"breite":0.405,"hoehe":2.1,"tiefe":1.7,"farbe":"#9fb9c6"},{"typ":"tuer","x":5.125,"y":1.3,"z":-2.97,"breite":0.405,"hoehe":2.3,"tiefe":1.35,"farbe":"#6b6f73"},{"typ":"fenster","x":5.125,"y":1.3,"z":-2.12,"breite":0.405,"hoehe":2.3,"tiefe":0.35,"farbe":"#9fb9c6"},{"typ":"tuer","x":0.643,"y":1.2,"z":-5.062,"breite":0.9,"hoehe":2.1,"tiefe":0.405,"farbe":"#e8e8e5"},{"typ":"dach","x":0.0,"y":6.33,"z":0.25,"breite":11.615,"hoehe":0.36,"tiefe":10.99,"farbe":"#9a948a"},{"typ":"dach","x":0.0,"y":6.555,"z":-5.145,"breite":11.615,"hoehe":0.09,"tiefe":0.2,"farbe":"#a4a8ab"},{"typ":"dach","x":0.0,"y":6.555,"z":5.645,"breite":11.615,"hoehe":0.09,"tiefe":0.2,"farbe":"#a4a8ab"},{"typ":"dach","x":-5.708,"y":6.555,"z":0.25,"breite":0.2,"hoehe":0.09,"tiefe":10.59,"farbe":"#a4a8ab"},{"typ":"dach","x":5.708,"y":6.555,"z":0.25,"breite":0.2,"hoehe":0.09,"tiefe":10.59,"farbe":"#a4a8ab"},{"typ":"dach","x":0.562,"y":6.73,"z":-1.895,"breite":1.4,"hoehe":0.44,"tiefe":1.4,"farbe":"#e8eef0"},{"typ":"boden","x":-2.798,"y":0.075,"z":-6.92,"breite":9.02,"hoehe":0.15,"tiefe":3.35,"farbe":"#b9b6ae"},{"typ":"wand","x":-2.798,"y":1.525,"z":-8.475,"breite":9.02,"hoehe":2.75,"tiefe":0.24,"farbe":"#f1efe9"},{"typ":"wand","x":-7.188,"y":1.525,"z":-6.8,"breite":0.24,"hoehe":2.75,"tiefe":3.11,"farbe":"#f1efe9"},{"typ":"wand","x":1.592,"y":1.525,"z":-6.8,"breite":0.24,"hoehe":2.75,"tiefe":3.11,"farbe":"#f1efe9"},{"typ":"wand","x":-6.188,"y":1.525,"z":-5.365,"breite":1.76,"hoehe":2.75,"tiefe":0.24,"farbe":"#f1efe9"},{"typ":"dach","x":-2.823,"y":3.035,"z":-6.945,"breite":9.07,"hoehe":0.27,"tiefe":3.4,"farbe":"#8f9497"},{"typ":"tuer","x":1.592,"y":1.275,"z":-6.915,"breite":0.28,"hoehe":2.25,"tiefe":2.52,"farbe":"#a5a8a9"},{"typ":"fenster","x":-7.188,"y":2.09,"z":-6.96,"breite":0.28,"hoehe":0.64,"tiefe":1.76,"farbe":"#9fb9c6"},{"typ":"tuer","x":-5.958,"y":1.275,"z":-5.365,"breite":1.01,"hoehe":2.25,"tiefe":0.28,"farbe":"#9fb9c6"},{"typ":"pv_modul","x":-3.351,"y":6.687,"z":0.836,"breite":1.134,"hoehe":0.03,"tiefe":1.762,"neigung_z":-10.9,"farbe":"#161c2b"},{"typ":"pv_modul","x":-4.764,"y":6.687,"z":0.836,"breite":1.134,"hoehe":0.03,"tiefe":1.762,"neigung_z":10.9,"farbe":"#161c2b"},{"typ":"pv_modul","x":-3.351,"y":6.687,"z":2.618,"breite":1.134,"hoehe":0.03,"tiefe":1.762,"neigung_z":-10.9,"farbe":"#161c2b"},{"typ":"pv_modul","x":-4.764,"y":6.687,"z":2.618,"breite":1.134,"hoehe":0.03,"tiefe":1.762,"neigung_z":10.9,"farbe":"#161c2b"},{"typ":"pv_modul","x":-3.351,"y":6.687,"z":4.4,"breite":1.134,"hoehe":0.03,"tiefe":1.762,"neigung_z":-10.9,"farbe":"#161c2b"},{"typ":"pv_modul","x":-4.764,"y":6.687,"z":4.4,"breite":1.134,"hoehe":0.03,"tiefe":1.762,"neigung_z":10.9,"farbe":"#161c2b"},{"typ":"pv_modul","x":1.699,"y":6.687,"z":0.836,"breite":1.134,"hoehe":0.03,"tiefe":1.762,"neigung_z":-10.9,"farbe":"#161c2b"},{"typ":"pv_modul","x":0.286,"y":6.687,"z":0.836,"breite":1.134,"hoehe":0.03,"tiefe":1.762,"neigung_z":10.9,"farbe":"#161c2b"},{"typ":"pv_modul","x":1.699,"y":6.687,"z":2.618,"breite":1.134,"hoehe":0.03,"tiefe":1.762,"neigung_z":-10.9,"farbe":"#161c2b"},{"typ":"pv_modul","x":0.286,"y":6.687,"z":2.618,"breite":1.134,"hoehe":0.03,"tiefe":1.762,"neigung_z":10.9,"farbe":"#161c2b"},{"typ":"pv_modul","x":1.699,"y":6.687,"z":4.4,"breite":1.134,"hoehe":0.03,"tiefe":1.762,"neigung_z":-10.9,"farbe":"#161c2b"},{"typ":"pv_modul","x":0.286,"y":6.687,"z":4.4,"breite":1.134,"hoehe":0.03,"tiefe":1.762,"neigung_z":10.9,"farbe":"#161c2b"},{"typ":"pv_modul","x":4.829,"y":6.687,"z":0.836,"breite":1.134,"hoehe":0.03,"tiefe":1.762,"neigung_z":-10.9,"farbe":"#161c2b"},{"typ":"pv_modul","x":3.416,"y":6.687,"z":0.836,"breite":1.134,"hoehe":0.03,"tiefe":1.762,"neigung_z":10.9,"farbe":"#161c2b"},{"typ":"pv_modul","x":4.829,"y":6.687,"z":2.618,"breite":1.134,"hoehe":0.03,"tiefe":1.762,"neigung_z":-10.9,"farbe":"#161c2b"},{"typ":"pv_modul","x":3.416,"y":6.687,"z":2.618,"breite":1.134,"hoehe":0.03,"tiefe":1.762,"neigung_z":10.9,"farbe":"#161c2b"},{"typ":"pv_modul","x":4.829,"y":6.687,"z":4.4,"breite":1.134,"hoehe":0.03,"tiefe":1.762,"neigung_z":-10.9,"farbe":"#161c2b"},{"typ":"pv_modul","x":3.416,"y":6.687,"z":4.4,"breite":1.134,"hoehe":0.03,"tiefe":1.762,"neigung_z":10.9,"farbe":"#161c2b"},{"typ":"pv_modul","x":0.574,"y":6.85,"z":-3.781,"breite":1.762,"hoehe":0.03,"tiefe":1.134,"neigung_x":25,"farbe":"#161c2b"},{"typ":"pv_modul","x":3.124,"y":6.85,"z":-3.731,"breite":1.762,"hoehe":0.03,"tiefe":1.134,"neigung_x":25,"farbe":"#161c2b"},{"typ":"pv_modul","x":3.124,"y":6.85,"z":-1.381,"breite":1.762,"hoehe":0.03,"tiefe":1.134,"neigung_x":25,"farbe":"#161c2b"},{"typ":"boden","x":-1.857,"y":-0.1,"z":-6.895,"breite":19.7,"hoehe":0.2,"tiefe":3.3,"farbe":"#5f6a40"},{"typ":"boden","x":-1.857,"y":-0.1,"z":8.645,"breite":19.7,"hoehe":0.2,"tiefe":6.82,"farbe":"#5f6a40"},{"typ":"boden","x":-8.508,"y":-0.1,"z":-0.005,"breite":6.4,"hoehe":0.2,"tiefe":10.48,"farbe":"#5f6a40"},{"typ":"boden","x":6.642,"y":-0.1,"z":-0.005,"breite":2.7,"hoehe":0.2,"tiefe":10.48,"farbe":"#5f6a40"},{"typ":"boden","x":-9.172,"y":-0.045,"z":4.195,"breite":3.07,"hoehe":0.11,"tiefe":9.2,"farbe":"#5d8038"},{"typ":"boden","x":-7.218,"y":-0.045,"z":7.025,"breite":0.84,"hoehe":0.11,"tiefe":3.54,"farbe":"#5d8038"},{"typ":"boden","x":-2.557,"y":-0.045,"z":10.175,"breite":14.1,"hoehe":0.11,"tiefe":2.76,"farbe":"#5d8038"},{"typ":"boden","x":-2.323,"y":0.01,"z":7.02,"breite":8.95,"hoehe":0.22,"tiefe":3.55,"farbe":"#8b9094"},{"typ":"boden","x":-7.107,"y":0.01,"z":-2.825,"breite":3.6,"hoehe":0.22,"tiefe":4.84,"farbe":"#8b9094"},{"typ":"boden","x":-6.053,"y":0.01,"z":2.42,"breite":1.49,"hoehe":0.22,"tiefe":5.65,"farbe":"#8b9094"},{"typ":"weg","x":6.502,"y":0.007,"z":-2.795,"breite":2.38,"hoehe":0.215,"tiefe":1.7,"farbe":"#6f7478"},{"typ":"weg","x":6.653,"y":-0.005,"z":-0.095,"breite":2.68,"hoehe":0.19,"tiefe":10.3,"farbe":"#c4bfb3"},{"typ":"weg","x":6.642,"y":0.0,"z":5.68,"breite":2.7,"hoehe":0.2,"tiefe":1.25,"farbe":"#c4bfb3"},{"typ":"weg","x":9.593,"y":-0.005,"z":1.755,"breite":3.2,"hoehe":0.19,"tiefe":20.6,"farbe":"#c4bfb3"},{"typ":"weg","x":4.853,"y":-0.005,"z":-6.895,"breite":6.28,"hoehe":0.19,"tiefe":3.3,"farbe":"#c4bfb3"},{"typ":"weg","x":9.642,"y":0.001,"z":-5.395,"breite":3.1,"hoehe":0.202,"tiefe":0.3,"farbe":"#55575a"},{"typ":"weg","x":9.642,"y":0.001,"z":0.305,"breite":3.1,"hoehe":0.202,"tiefe":0.3,"farbe":"#55575a"},{"typ":"weg","x":7.942,"y":0.001,"z":-2.545,"breite":0.3,"hoehe":0.202,"tiefe":5.4,"farbe":"#55575a"},{"typ":"weg","x":3.347,"y":0.003,"z":8.375,"breite":2.39,"hoehe":0.205,"tiefe":0.84,"farbe":"#77797a"},{"typ":"weg","x":5.317,"y":0.003,"z":7.965,"breite":1.55,"hoehe":0.205,"tiefe":1.66,"farbe":"#77797a"},{"typ":"weg","x":7.043,"y":0.003,"z":7.57,"breite":1.9,"hoehe":0.205,"tiefe":0.87,"farbe":"#77797a"},{"typ":"boden","x":-7.218,"y":-0.04,"z":2.425,"breite":0.84,"hoehe":0.12,"tiefe":5.66,"farbe":"#4a3a2c"},{"typ":"boden","x":-11.133,"y":-0.04,"z":4.18,"breite":0.85,"hoehe":0.12,"tiefe":9.15,"farbe":"#4a3a2c"},{"typ":"boden","x":-10.357,"y":-0.04,"z":-4.495,"breite":2.1,"hoehe":0.12,"tiefe":7.3,"farbe":"#4a3a2c"},{"typ":"boden","x":-8.332,"y":-0.04,"z":-6.695,"breite":1.95,"hoehe":0.12,"tiefe":2.9,"farbe":"#4a3a2c"},{"typ":"boden","x":3.417,"y":-0.04,"z":7.005,"breite":2.25,"hoehe":0.12,"tiefe":1.9,"farbe":"#4a3a2c"},{"typ":"boden","x":-10.508,"y":-0.04,"z":10.225,"breite":1.8,"hoehe":0.12,"tiefe":2.86,"farbe":"#4a3a2c"},{"typ":"boden","x":5.293,"y":-0.04,"z":10.225,"breite":1.6,"hoehe":0.12,"tiefe":2.86,"farbe":"#4a3a2c"},{"typ":"boden","x":7.043,"y":-0.04,"z":10.03,"breite":1.9,"hoehe":0.12,"tiefe":4.05,"farbe":"#4a3a2c"},{"typ":"boden","x":6.618,"y":0.005,"z":-4.53,"breite":2.35,"hoehe":0.21,"tiefe":1.43,"farbe":"#4a3a2c"},{"typ":"boden","x":6.252,"y":0.003,"z":-1.045,"breite":1.88,"hoehe":0.205,"tiefe":1.6,"farbe":"#8c959b"},{"typ":"boden","x":-6.053,"y":0.119,"z":1.28,"breite":0.81,"hoehe":0.038,"tiefe":1.65,"farbe":"#9ba0a3"},{"typ":"boden","x":-6.053,"y":0.119,"z":3.75,"breite":0.81,"hoehe":0.038,"tiefe":1.65,"farbe":"#9ba0a3"},{"typ":"boden","x":-5.683,"y":0.119,"z":-0.82,"breite":0.75,"hoehe":0.038,"tiefe":1.15,"farbe":"#9ba0a3"},{"typ":"boden","x":3.278,"y":0.119,"z":6.045,"breite":1.71,"hoehe":0.038,"tiefe":0.92,"farbe":"#9ba0a3"},{"typ":"boden","x":5.702,"y":0.119,"z":-0.945,"breite":0.78,"hoehe":0.038,"tiefe":1.4,"farbe":"#9ba0a3"},{"typ":"boden","x":5.702,"y":0.119,"z":2.165,"breite":0.78,"hoehe":0.038,"tiefe":1.52,"farbe":"#9ba0a3"},{"typ":"boden","x":3.447,"y":0.119,"z":-5.525,"breite":0.97,"hoehe":0.038,"tiefe":0.56,"farbe":"#9ba0a3"},{"typ":"wand","x":-2.857,"y":1.05,"z":11.805,"breite":18.3,"hoehe":2.1,"tiefe":0.6,"farbe":"#2f451d"},{"typ":"wand","x":-11.558,"y":1.05,"z":5.58,"breite":0.6,"hoehe":2.1,"tiefe":11.85,"farbe":"#2f451d"},{"typ":"wand","x":-11.508,"y":1.15,"z":-4.445,"breite":0.8,"hoehe":2.3,"tiefe":8.2,"farbe":"#3f5e2b"},{"typ":"wand","x":-9.283,"y":1.15,"z":-8.145,"breite":3.65,"hoehe":2.3,"tiefe":0.8,"farbe":"#3f5e2b"},{"typ":"wand","x":6.392,"y":1.0,"z":10.055,"breite":0.7,"hoehe":2.0,"tiefe":4.1,"farbe":"#3f5e2b"},{"typ":"wand","x":6.017,"y":1.0,"z":6.705,"breite":1.45,"hoehe":2.0,"tiefe":0.7,"farbe":"#3f5e2b"},{"typ":"wand","x":-9.482,"y":0.975,"z":-8.58,"breite":4.25,"hoehe":1.95,"tiefe":0.05,"farbe":"#2f3336"},{"typ":"tuer","x":6.392,"y":0.975,"z":7.57,"breite":0.06,"hoehe":1.85,"tiefe":0.87,"farbe":"#b6babd"},{"typ":"baum","x":6.692,"y":0.575,"z":-4.495,"breite":0.16,"hoehe":1.15,"tiefe":0.16,"farbe":"#5b4a3a"},{"typ":"baum","x":6.692,"y":3.15,"z":-4.495,"breite":1.4,"hoehe":4.0,"tiefe":1.4,"farbe":"#7f9a3c"},{"typ":"baum","x":5.692,"y":1.175,"z":9.955,"breite":0.16,"hoehe":2.35,"tiefe":0.16,"farbe":"#5b4a3a"},{"typ":"baum","x":5.692,"y":4.0,"z":9.955,"breite":3.0,"hoehe":3.3,"tiefe":3.0,"farbe":"#5f7d34"},{"typ":"baum","x":-10.008,"y":0.575,"z":10.055,"breite":0.16,"hoehe":1.15,"tiefe":0.16,"farbe":"#5b4a3a"},{"typ":"baum","x":-10.008,"y":2.1,"z":10.055,"breite":2.2,"hoehe":1.9,"tiefe":2.2,"farbe":"#6b8a3e"},{"typ":"baum","x":7.522,"y":0.45,"z":6.455,"breite":0.16,"hoehe":0.9,"tiefe":0.16,"farbe":"#5b4a3a"},{"typ":"baum","x":7.522,"y":1.175,"z":6.455,"breite":0.84,"hoehe":0.55,"tiefe":0.84,"farbe":"#6a8f3e"},{"typ":"baum","x":7.522,"y":0.45,"z":8.955,"breite":0.16,"hoehe":0.9,"tiefe":0.16,"farbe":"#5b4a3a"},{"typ":"baum","x":7.522,"y":1.175,"z":8.955,"breite":0.84,"hoehe":0.55,"tiefe":0.84,"farbe":"#6a8f3e"},{"typ":"baum","x":7.522,"y":0.45,"z":10.155,"breite":0.16,"hoehe":0.9,"tiefe":0.16,"farbe":"#5b4a3a"},{"typ":"baum","x":7.522,"y":1.175,"z":10.155,"breite":0.84,"hoehe":0.55,"tiefe":0.84,"farbe":"#6a8f3e"},{"typ":"baum","x":-10.207,"y":1.325,"z":-6.845,"breite":2.1,"hoehe":2.65,"tiefe":2.1,"farbe":"#587a3a"},{"typ":"baum","x":-8.857,"y":0.675,"z":9.505,"breite":1.2,"hoehe":1.35,"tiefe":1.2,"farbe":"#6f8f4a"},{"typ":"baum","x":4.642,"y":0.675,"z":9.505,"breite":1.2,"hoehe":1.35,"tiefe":1.2,"farbe":"#6f8f4a"},{"typ":"baum","x":3.692,"y":1.075,"z":6.705,"breite":1.6,"hoehe":2.15,"tiefe":1.6,"farbe":"#7f9668"}]};
 
-    <h2>Profil</h2>
-    <ul>
-      <li><a href="https://www.linkedin.com/in/giso-kleinmann">LinkedIn <span aria-hidden="true">→</span></a></li>
-    </ul>
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+document.body.prepend(renderer.domElement);
 
-    <h2>Projekte</h2>
-    <ul>
-      <li><a href="/BMS8/">3D-Hausmodell <span aria-hidden="true">→</span></a></li>
-    </ul>
-  </main>
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x000000, 60, 160);
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 500);
+camera.position.set(26, 14, 26);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 3, 0);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI / 2 - 0.05;
+controls.minDistance = 8;
+controls.maxDistance = 90;
+
+const hemi = new THREE.HemisphereLight(0xffffff, 0x445533, 0.4);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffffff, 1);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -25, right: 25, top: 25, bottom: -25, near: 1, far: 120 });
+scene.add(sun);
+const moon = new THREE.DirectionalLight(0x9db4ff, 0);
+scene.add(moon);
+
+// Materialien (nach Farbe zwischengespeichert)
+const DEG = Math.PI / 180;
+const windowMats = [];
+const matCache = new Map();
+function material(color, typ) {
+  const key = typ + color;
+  if (!matCache.has(key)) {
+    let m;
+    if (typ === 'fenster') {
+      m = new THREE.MeshStandardMaterial({ color, roughness: 0.2, emissive: 0xffc070, emissiveIntensity: 0 });
+      windowMats.push(m);
+    } else if (typ === 'pv_modul') {
+      m = new THREE.MeshStandardMaterial({ color, metalness: 0.6, roughness: 0.3 });
+    } else {
+      m = new THREE.MeshStandardMaterial({ color, roughness: 0.8 });
+    }
+    matCache.set(key, m);
+  }
+  return matCache.get(key);
+}
+
+// Elemente aus der JSON-Datei aufbauen
+for (const e of MODEL.elemente) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(e.breite, e.hoehe, e.tiefe), material(e.farbe, e.typ));
+  mesh.position.set(e.x, e.y, e.z);
+  mesh.rotation.set((e.neigung_x || 0) * DEG, 0, (e.neigung_z || 0) * DEG);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+}
+
+// Sonne und Mond nach Tageszeit (Aufgang 6 Uhr im Osten, Untergang 18 Uhr im Westen)
+const skyNight = new THREE.Color(0x0b1026);
+const skyDay = new THREE.Color(0x8fc8ea);
+const skyWarm = new THREE.Color(0xf29e6b);
+const bg = new THREE.Color();
+
+const timeEl = document.getElementById('time');
+const slider = document.getElementById('slider');
+function nowHours() { const d = new Date(); return d.getHours() + d.getMinutes() / 60; }
+let hours = nowHours();
+let userSet = false;
+slider.value = Math.round(hours * 60);
+slider.addEventListener('input', () => { userSet = true; hours = slider.value / 60; });
+setInterval(() => {
+  if (!userSet) { hours = nowHours(); slider.value = Math.round(hours * 60); }
+}, 30000);
+
+function applyTime(h) {
+  const t = ((h - 6) / 12) * Math.PI;
+  const elev = Math.sin(t);
+  const dayF = Math.min(Math.max((elev + 0.15) / 0.4, 0), 1);
+  const dusk = Math.exp(-Math.abs(elev) * 8) * 0.6;
+
+  sun.position.set(Math.cos(t) * 30, Math.max(elev, 0.05) * 30 + 2, 12);
+  sun.intensity = Math.max(elev, 0) * 3.4;
+  moon.position.set(-Math.cos(t) * 30, Math.max(-elev, 0.05) * 30 + 2, -12);
+  moon.intensity = Math.max(-elev, 0) * 0.35;
+  hemi.intensity = 0.4 + 1.5 * dayF;
+
+  bg.copy(skyNight).lerp(skyDay, dayF).lerp(skyWarm, dusk);
+  scene.background = bg;
+  scene.fog.color.copy(bg);
+
+  const glow = Math.max(0, 1 - dayF * 1.3) * 1.2;
+  for (const m of windowMats) m.emissiveIntensity = glow;
+
+  const mins = Math.round(h * 60) % 1440;
+  timeEl.textContent = String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0');
+}
+
+renderer.setAnimationLoop(() => {
+  controls.update();
+  applyTime(hours);
+  renderer.render(scene, camera);
+});
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
 </body>
 </html>
