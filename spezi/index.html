@@ -2369,35 +2369,52 @@ let ui=leer(),bereit=false,store=null,lokal=false,busy=false,fehler="",langsam=f
 const K="spezi-verkostung";
 const laden=()=>{const d=JSON.parse(localStorage.getItem(K)||"{}");for(const c in D)D[c]=d[c]||{}};
 const lokalStore={async set(c,i,d){laden();D[c][i]=d;this.save()},async del(c,i){laden();delete D[c][i];this.save()},save(){localStorage.setItem(K,JSON.stringify(D))}};
-addEventListener("storage",e=>{if(e.key===K&&rolle==="leiter"){laden();draw()}});
-/* Rolle: "leiter" führt die Verkostung, "gast" bewertet am eigenen Handy */
-let rolle="",hinweis="",G={n:"",w:{},nr:1,v:"",e:Array(7).fill(0)};
+addEventListener("storage",e=>{if(e.key===K){laden();draw()}});
+/* Rolle: "gast" wählt und bewertet am eigenen Handy, "sammler" führt am Ende alles zusammen, "leiter" = ein Gerät für alle */
+let rolle="",hinweis="",G={n:"",w:{},s:{},nr:1,v:"",e:Array(7).fill(0),t:""};
 const les=k=>{try{return localStorage.getItem(k)||""}catch{return""}},merk=(k,v)=>{try{localStorage.setItem(k,v)}catch{fehler="Dieser Browser speichert nichts. Bitte nicht im privaten Modus öffnen."}};
 const gMerk=()=>merk("spezi-gast",JSON.stringify(G)),basis=location.href.split("#")[0];
 const b64=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=/g,""),u64=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt()));
-const gLink=()=>basis+"#g."+b64(G.n)+"."+SORTEN.map((_,i)=>(G.w[i+1]||[]).reduce((a,x)=>a*4+x,0).toString(36).padStart(3,"0")).join("");
-function gLesen(s){const m=/#g\.([\w-]+)\.([0-9a-z]+)$/.exec(s.trim());if(!m||m[2].length!==SORTEN.length*3)return null;try{const n=u64(m[1]).trim().slice(0,20),w={};SORTEN.forEach((_,i)=>{let v=parseInt(m[2].substr(i*3,3),36);if(!v)return;const a=[];for(let k=0;k<7;k++){a.unshift(v%4);v=Math.floor(v/4)}if(!v&&a.every(x=>x>0))w[i+1]=a});return n?{n,w}:null}catch{return null}}
+const gLink=()=>basis+"#g."+b64(G.n)+"."+SORTEN.map((_,i)=>(G.w[i+1]||[]).reduce((a,x)=>a*4+x,0).toString(36).padStart(3,"0")).join("")+"."+SORTEN.map((_,i)=>(SORTEN.findIndex(x=>x.id===G.s[i+1])+1).toString(36)).join("");
+function gLesen(s){const m=/#g\.([\w-]+)\.([0-9a-z]+)(?:\.([0-9a-z]+))?$/.exec(s.trim());if(!m||m[2].length!==SORTEN.length*3)return null;try{const n=u64(m[1]).trim().slice(0,20),w={},p={};[...(m[3]||"")].slice(0,SORTEN.length).forEach((c,i)=>{const x=SORTEN[parseInt(c,36)-1];if(x)p[i+1]=x.id});SORTEN.forEach((_,i)=>{let v=parseInt(m[2].substr(i*3,3),36);if(!v)return;const a=[];for(let k=0;k<7;k++){a.unshift(v%4);v=Math.floor(v/4)}if(!v&&a.every(x=>x>0))w[i+1]=a});return n?{n,w,s:p}:null}catch{return null}}
 const qrBild=(s,alt)=>{const q=qrcode(0,"M");q.addData(s);q.make();const n=q.getModuleCount();let d="";for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))d+=`M${x} ${y}h1v1h-1z`;return`<svg class="qr" viewBox="-2 -2 ${n+4} ${n+4}" role="img" aria-label="${alt}" shape-rendering="crispEdges"><path d="${d}" fill="#000"/></svg>`};
-async function sammeln(s){const g=gLesen(s);if(!g){fehler="Dieser Link enthält keine Bewertungen.";return draw()}
- if(!proben().length){fehler="Auf diesem Gerät läuft keine Verkostung. Öffne den Code auf dem Handy des Spielleiters, im selben Browser.";return draw()}
- let t=namen().find(x=>x.n.toLowerCase()===g.n.toLowerCase());if(!t){t={id:"t"+Date.now().toString(36),n:g.n};await spielSet({namen:[...namen().map(x=>({...x})),t]})}
- const da=new Set(proben().map(p=>p.nr)),l=Object.entries(g.w).filter(([nr])=>da.has(+nr));
- for(const[nr,w]of l)await store.set("noten",`p${nr}-${t.id}`,{nr:+nr,wer:t.id,w});
+async function sammeln(s){const g=typeof s==="string"?gLesen(s):s;if(!g){fehler="Dieser Link enthält keine Bewertungen.";return draw()}
+ const sam=rolle==="sammler";laden();let t=namen().find(x=>x.n.toLowerCase()===g.n.toLowerCase());
+ if(!t){t={id:"t"+Date.now().toString(36)+namen().length,n:g.n};await spielSet({los:true,namen:[...namen().map(x=>({...x})),t]})}
+ const l=Object.entries(g.w),streit=[];
+ for(const n of Object.values(D.noten).filter(n=>n.wer===t.id&&!g.w[n.nr]&&sam))await store.del("noten",`p${n.nr}-${t.id}`);
+ for(const[nr,w]of l)await store.set("noten",`p${nr}-${t.id}`,{nr:+nr,wer:t.id,w:[...w]});
+ if(sam){for(const p of proben())if(p.wer===t.id&&!g.s[p.nr])await store.del("proben","p"+p.nr);
+  for(const[nr,id]of Object.entries(g.s)){const p=D.proben["p"+nr];if(p&&p.wer!==t.id)streit.push(`Probe ${nr} haben ${nm(p.wer)} und ${t.n} eingeschenkt`);else await store.set("proben","p"+nr,{nr:+nr,wer:t.id,sorte:id,zu:true})}}
  if(spiel().auf)await sichern();
- hinweis=`${esc(t.n)}: ${l.length} von ${da.size} Bewertungen übernommen.`;fehler="";draw()}
-function vRolle(){return`<h2>Wie machst du mit?</h2><div class="reihe" style="flex-direction:column;align-items:stretch;max-width:460px">${knopf("rolle","Ich bewerte am eigenen Handy","los","gast")}${knopf("rolle","Ich leite die Verkostung","","leiter")}</div><p style="margin-top:24px">Nur einer leitet: Sein Handy geht reihum an den, der die Flasche auswählt. Alle anderen bewerten bei sich.</p><p>Die Bewertungen bleiben auf den Handys, bis der Spielleiter sie am Ende per Code einsammelt. Bitte nicht im privaten Modus öffnen.</p>`}
+ const k=Object.keys(g.s).length;hinweis=`${esc(t.n)}: ${l.length} ${l.length===1?"Bewertung":"Bewertungen"}${sam?` und ${k} ${k===1?"Sorte":"Sorten"}`:""} übernommen.`;
+ fehler=streit.length?esc(streit.join("; "))+". Klärt die Nummer, ändert sie am Handy und scannt den Code noch einmal.":"";draw()}
+const eigene=async()=>{if(G.n)await sammeln({n:G.n,w:G.w,s:G.s})};
+const luecken=()=>{const da=new Set(proben().map(p=>p.nr));return[...new Set(Object.values(D.noten).map(n=>n.nr))].filter(n=>!da.has(n)).sort((a,b)=>a-b)};
+const doppelt=()=>{const z={};proben().forEach(p=>(z[p.sorte]??=[]).push(p.nr));return Object.values(z).filter(a=>a.length>1)};
+function vSammler(){const n=proben().length,lu=luecken(),dp=doppelt();
+return`<h2>Codes einsammeln</h2><p>Jeder tippt am eigenen Handy auf „Fertig, Code zeigen“. Scanne die Codes mit der Kamera dieses Handys. Deine eigenen Eingaben sind schon dabei.</p>
+<ul class="tn">${namen().map(x=>{const b=Object.values(D.noten).filter(q=>q.wer===x.id).length,s=proben().filter(p=>p.wer===x.id).length;return`<li class="nm" style="padding:10px 16px"><span>${esc(x.n)}<small>${b} bewertet, ${s} eingeschenkt</small></span></li>`}).join("")}</ul>
+${lu.length?`<p><b>Sorte noch unbekannt bei Probe ${lu.join(", ")}.</b> Es fehlt der Code von dem, der sie eingeschenkt hat.</p>`:""}${dp.length?`<p><b>Gleiche Sorte doppelt: ${dp.map(a=>"Probe "+a.join(" und ")).join("; ")}.</b> Bitte prüfen, ob jemand die falsche Flasche angetippt hat.</p>`:""}
+<form id="fl"><input id="link" autocomplete="off" placeholder="Oder Link einfügen" aria-label="Link einfügen"><button id="b-link" ${busy?"disabled":""}>Übernehmen</button></form>
+<div class="ab">${frage("aufl",`${namen().length} ${namen().length===1?"Teilnehmer":"Teilnehmer"} eingesammelt, ${n} ${n===1?"Sorte":"Sorten"} bekannt. ${lu.length?`Probe ${lu.join(", ")} fehlt dann in der Rangliste. `:""}Jetzt auflösen?`,"Ja, auflösen")}<div class="reihe">${knopf("f-aufl","Auflösen","los","",n?"":"disabled")}${knopf("gast","Zurück zu meinen Bewertungen","leise")}${archLink()}</div></div>`}
+const einladen=()=>`<details class="ab" id="d-lad"><summary style="cursor:pointer;font-weight:700;min-height:44px">Andere einladen</summary>${qrBild(basis,"QR-Code zur Verkostungsseite")}<p>${esc(basis.replace(/^https?:\/\//,""))}</p></details>`;
 function vGast(){const fert=Object.keys(G.w).length;
- if(!G.n)return`<h2>Wie heißt du?</h2><form id="f"><input id="neu" maxlength="20" autocomplete="off" placeholder="Name" aria-label="Name" value="${esc(ui.neu)}"><button id="b-add">Weiter</button></form><p>Falls ihr zwei Gleichnamige seid, nehmt unterschiedliche Namen.</p><div class="reihe">${knopf("rollenwahl","Zurück","leise")}</div>`;
- if(G.v==="code")return`<h2>Zeig diesen Code dem Spielleiter</h2><p>${esc(G.n)}, ${fert} ${fert===1?"Probe":"Proben"} bewertet. Der Spielleiter scannt ihn mit der Handykamera.</p>${qrBild(gLink(),"QR-Code mit deinen Bewertungen")}<div class="reihe">${knopf("gkopie","Stattdessen Link kopieren")}${knopf("gzur","Zurück","leise")}</div>`;
- const f=G.e.filter(x=>!x).length,schon=G.w[G.nr];
- return`<h2>${esc(G.n)} bewertet Probe ${G.nr}</h2><p>3 Orangen sind der beste Wert.${schon?" Diese Probe hast du schon bewertet, du kannst sie ändern.":""}</p>${orangen(G.e,"g")}
+ if(!G.n)return`<h2>Wie heißt du?</h2><form id="f"><input id="neu" maxlength="20" autocomplete="off" placeholder="Name" aria-label="Name" value="${esc(ui.neu)}"><button id="b-add">Los</button></form><p>Jeder macht am eigenen Handy mit. Reihum sucht einer eine Flasche aus, tippt sie bei sich an und schenkt verdeckt ein. Dann bewerten alle.</p><p>Bitte nicht im privaten Modus öffnen, sonst gehen die Bewertungen verloren.</p>${einladen()}<div class="reihe">${knopf("rolle","Nur ein Gerät für alle","leise","leiter")}${archLink()}</div>`;
+ if(G.v==="code"){const k=Object.keys(G.s).length;return`<h2>Lass diesen Code scannen</h2><p>${esc(G.n)}: ${fert} bewertet, ${k} eingeschenkt. Wer die Ergebnisse einsammelt, scannt ihn mit der Handykamera.</p>${qrBild(gLink(),"QR-Code mit deinen Eingaben")}<div class="reihe">${knopf("gkopie","Stattdessen Link kopieren")}${knopf("gzur","Zurück","leise")}</div>`}
+ if(G.v==="wahl"){if(G.t){const s=sorte(G.t);return`<h2>${esc(s.n)}</h2><div class="gross"><img src="${s.img}" alt=""><div><p>Schenk jetzt verdeckt ein und sag allen: „Das ist Probe ${G.nr}.“</p></div></div><div class="reihe">${knopf("gein","Eingeschenkt, Sorte verstecken","los")}${knopf("gandere","Andere Flasche")}</div>`}
+  const weg=new Set(Object.entries(G.s).filter(([n])=>+n!==G.nr).map(x=>x[1]));return`<h2>Welche Flasche wird Probe ${G.nr}?</h2><p>Lass niemanden auf dein Handy schauen. Nimm eine Flasche, die noch nicht dran war.</p><div class="fl">${SORTEN.filter(s=>!weg.has(s.id)).map(s=>knopf("gfl",`<img src="${s.img}" alt="">${esc(s.n)}`,"",s.id)).join("")}</div><div class="reihe">${knopf("gzur","Zurück","leise")}${G.s[G.nr]?knopf("gdoch","Doch nicht von mir","leise"):""}</div>`}
+ const f=G.e.filter(x=>!x).length,schon=G.w[G.nr],mein=G.s[G.nr];
+ return`<h2>${esc(G.n)}, Probe ${G.nr}</h2>${mein?`<p><b>Du hast diese Probe eingeschenkt.</b> Nichts verraten!</p><div class="reihe" style="margin-top:0">${knopf("gwahl","Sorte ändern","leise")}</div>`:`<div class="reihe">${knopf("gwahl",`Ich schenke Probe ${G.nr} ein`)}</div>`}
+<p style="margin-top:18px">3 Orangen sind der beste Wert.${schon?" Diese Probe hast du schon bewertet, du kannst sie ändern.":""}</p>${orangen(G.e,"g")}
 <div class="reihe">${knopf("gnote",f?`Noch ${f} offen`:`Probe ${G.nr} speichern`,"los","",f?"disabled":"")}</div>
 <div class="ab"><h3>Andere Probe</h3><div class="nr">${SORTEN.map((_,i)=>knopf("gnr",i+1,(G.w[i+1]?"ok":"")+(G.nr===i+1?" da":""),i+1,`aria-label="Probe ${i+1}${G.w[i+1]?", bewertet":""}"`)).join("")}</div></div>
-<div class="ab">${frage("gneu","Alle deine Bewertungen auf diesem Handy löschen?","Ja, löschen")}<div class="reihe">${knopf("gcode","Fertig, Code zeigen",fert===SORTEN.length?"los":"","",fert?"":"disabled")}${knopf("f-gneu","Neu beginnen","leise")}</div></div>`}
+<div class="ab"><h3>Am Ende</h3><p>Einer sammelt ein, alle anderen zeigen ihm ihren Code.</p>${frage("gneu","Alle deine Eingaben auf diesem Handy löschen?","Ja, löschen")}<div class="reihe">${knopf("gcode","Fertig, Code zeigen",fert===SORTEN.length?"los":"","",fert||Object.keys(G.s).length?"":"disabled")}${knopf("rolle","Ich sammle ein","","sammler")}</div><div class="reihe">${knopf("f-gneu","Neu beginnen","leise")}${archLink()}</div></div>${einladen()}`}
 const vSammeln=()=>`<div class="ab"><h3>Bewertungen einsammeln</h3><p>Jeder tippt am Handy auf „Fertig, Code zeigen“. Scanne die Codes mit der Kamera dieses Handys, der Link muss in diesem Browser aufgehen.</p><ul class="tn">${namen().map(x=>`<li class="nm" style="padding:10px 16px"><span>${esc(x.n)}<small>${Object.values(D.noten).filter(n=>n.wer===x.id).length} von ${proben().length} Proben</small></span></li>`).join("")}</ul><form id="fl"><input id="link" autocomplete="off" placeholder="Oder Link einfügen" aria-label="Link einfügen"><button id="b-link">Übernehmen</button></form></div>`;
-async function startLokal(){lokal=true;store=lokalStore;try{laden()}catch{}rolle=les("spezi-rolle");try{G={...G,...JSON.parse(les("spezi-gast")||"{}")}}catch{}bereit=true;draw();await ausHash()}
+async function startLokal(){lokal=true;store=lokalStore;try{laden()}catch{}rolle=les("spezi-rolle")||"gast";try{G={...G,...JSON.parse(les("spezi-gast")||"{}")}}catch{}bereit=true;draw();await ausHash()}
 async function ausHash(){if(!/^#g\./.test(location.hash))return;const s=location.href;history.replaceState(null,"",basis);
- if(rolle!=="leiter"){fehler="Diesen Code muss der Spielleiter scannen, auf dem Handy, das die Verkostung leitet.";return draw()}await sammeln(s)}
+ if(!gLesen(s)){fehler="Dieser Code enthält keine Bewertungen.";return draw()}
+ if(!(rolle==="leiter"&&proben().length)&&rolle!=="sammler"){rolle="sammler";merk("spezi-rolle",rolle);await eigene()}await sammeln(s)}
 addEventListener("hashchange",()=>{if(lokal)ausHash()});
 async function start(){
   if(!window.claude?.use)return startLokal();
@@ -2425,7 +2442,7 @@ const l=Object.entries(D.archiv).sort((a,b)=>b[1].zeit-a[1].zeit);return`<h2>Fr�
 function vNamen(){const los=spiel().los;return`<h2>Wer verkostet mit?</h2><p>Alle Namen eintragen. Reihum sucht einer die Flasche aus und schenkt verdeckt ein. Danach probieren und bewerten alle.</p>
 <form id="f"><input id="neu" maxlength="20" autocomplete="off" placeholder="Name" aria-label="Name" value="${esc(ui.neu)}"><button id="b-add" ${busy?"disabled":""}>Hinzufügen</button></form>
 <ul class="tn">${namen().map(n=>{const fest=proben().some(p=>p.wer===n.id)||Object.values(D.noten).some(x=>x.wer===n.id);return`<li class="nm"><span>${esc(n.n)}</span>${fest?"":knopf("weg","✕","",n.id,`aria-label="${esc(n.n)} entfernen"`)}</li>`}).join("")}</ul>
-<div class="reihe">${los?knopf("heim","Zurück zur Runde","los"):knopf("los","Verkostung starten","los","",namen().length<2?"disabled":"")}${archLink()}${lokal?knopf("rollenwahl","Rolle wechseln","leise"):""}</div>${lokal?`<div class="ab"><h3>Alle anderen einladen</h3><p>Diesen Code scannen und „Ich bewerte am eigenen Handy“ wählen. Namen sind hier nur für die Reihenfolge beim Auswählen nötig, am besten genauso geschrieben wie am eigenen Handy.</p>${qrBild(basis,"QR-Code zur Verkostungsseite")}<p>${esc(basis.replace(/^https?:\/\//,""))}</p></div>`:""}`}
+<div class="reihe">${los?knopf("heim","Zurück zur Runde","los"):knopf("los","Verkostung starten","los","",namen().length<2?"disabled":"")}${archLink()}${lokal?knopf("rollenwahl","Doch jeder am eigenen Handy","leise"):""}</div>${lokal?`<div class="ab"><h3>Mit mehreren Handys</h3><p>Wer am eigenen Handy bewerten will, scannt diesen Code und gibt den Namen genauso ein wie hier.</p>${qrBild(basis,"QR-Code zur Verkostungsseite")}<p>${esc(basis.replace(/^https?:\/\//,""))}</p></div>`:""}`}
 const fehlt=()=>namen().filter(x=>Object.values(D.noten).filter(n=>n.wer===x.id).length<proben().length).map(x=>x.n).join(", ");
 function vRunde(){const p=offen(),n=proben().length;
 if(!p){const r=rest(),d=namen().find(x=>x.id===ui.wer)||dran();return`${n?`<p><b>Probe ${n} ist abgeschlossen.</b></p>`:""}${r.length?`<h2>${esc(d.n)} wählt Probe ${n+1}</h2><p>Nur ${esc(d.n)} schaut jetzt auf den Bildschirm. Noch ${r.length} ${r.length===1?"Sorte":"Sorten"} offen.</p><div class="reihe">${knopf("zeigen","Ich bin "+esc(d.n)+", Flaschen zeigen","los",d.id)}</div>
@@ -2451,13 +2468,13 @@ return`<h2>${zu?"Die Auflösung":"Gewonnen: "+l.filter(x=>x.r===1).map(x=>esc(x.
 ${zu?`<div class="reihe" style="margin:0 0 22px">${knopf("deck",`Platz ${l[zu-1].r} aufdecken`,"los")}</div>`:""}${l.slice(k).map(x=>karte(x)).join("")}
 ${zu?"":`<div class="ab"><h3>Beste je Eigenschaft</h3><dl class="sieg">${EIG.map((e,i)=>`<div><dt>${e[0]}</dt><dd>${best(l,x=>x.e[i])}</dd></div>`).join("")}</dl></div>
 <div class="ab"><h3>Persönliche Favoriten</h3><dl class="sieg">${namen().map(n=>{const a=l.filter(x=>x.n.some(y=>y.wer===n.id));return a.length?`<div><dt>${esc(n.n)}</dt><dd>${best(a,x=>mit(x.n.find(y=>y.wer===n.id).w))}</dd></div>`:""}).join("")}</dl></div>`}
-<div class="ab">${alt0?`${frage("archweg","Dieses gespeicherte Ergebnis endgültig löschen?","Ja, löschen")}<div class="reihe">${knopf("archiv","Zurück zur Übersicht","los")}${knopf("kopie","Rangliste kopieren")}${knopf("f-archweg","Ergebnis löschen","leise")}</div></div>`:`${frage("neustart","Neue Verkostung beginnen? Dieses Ergebnis bleibt unter „Frühere Verkostungen“ gespeichert.","Ja, neu beginnen")}<div class="reihe">${zu?"":knopf("kopie","Rangliste kopieren")}${rest().length?knopf("weiter","Weiter verkosten"):""}${knopf("f-neustart","Neue Verkostung","leise")}${archLink()}</div></div>`}`}
+<div class="ab">${alt0?`${frage("archweg","Dieses gespeicherte Ergebnis endgültig löschen?","Ja, löschen")}<div class="reihe">${knopf("archiv","Zurück zur Übersicht","los")}${knopf("kopie","Rangliste kopieren")}${knopf("f-archweg","Ergebnis löschen","leise")}</div></div>`:`${frage("neustart","Neue Verkostung beginnen? Dieses Ergebnis bleibt unter „Frühere Verkostungen“ gespeichert.","Ja, neu beginnen")}<div class="reihe">${zu?"":knopf("kopie","Rangliste kopieren")}${rolle==="sammler"?knopf("weiter","Weiter einsammeln"):rest().length?knopf("weiter","Weiter verkosten"):""}${knopf("f-neustart","Neue Verkostung","leise")}${archLink()}</div></div>`}`}
 let alt="";
 function draw(){
   const n=proben().length,o=bereit&&offen(),a=document.activeElement?.id,auf=[...document.querySelectorAll("details[open]")].map(d=>d.id),s=document.activeElement?.selectionStart;
   let h;
   if(!bereit)h=langsam?`<h2>Der Speicher antwortet nicht</h2><p>Lade die Seite neu. Oder starte nur auf diesem Gerät, dann sind andere Geräte nicht verbunden.</p><div class="reihe">${knopf("lokal","Nur auf diesem Gerät starten")}</div>`:"<p>Verkostung wird geladen …</p>";
-  else if(lokal&&rolle!=="leiter"){h=rolle==="gast"?vGast():vRolle();const k=Object.keys(G.w).length;$("stand").textContent=rolle==="gast"&&k?`${k} von ${SORTEN.length} Proben bewertet`:`${SORTEN.length} Sorten, 7 Eigenschaften, 1 bis 3 Orangen`}
+  else if(lokal&&rolle!=="leiter"){h=ui.v==="archiv"?vArchiv():rolle==="gast"?vGast():spiel().auf?vErgebnis():vSammler();const k=Object.keys(G.w).length;$("stand").textContent=k?`${k} von ${SORTEN.length} Proben bewertet`:`${SORTEN.length} Sorten, 7 Eigenschaften, 1 bis 3 Orangen`}
   else{if(ui.v==="note"&&!o||ui.v==="waehlen"&&o)ui=leer();
     h=ui.v==="archiv"?vArchiv():!spiel().los||ui.v==="namen"?vNamen():spiel().auf?vErgebnis():ui.v==="waehlen"?vWaehlen():ui.v==="note"?vNote():vRunde();
     $("stand").textContent=n?`${o?"Probe "+n:n+(n===1?" Probe":" Proben")} von ${SORTEN.length}`:`${SORTEN.length} Sorten, 7 Eigenschaften, 1 bis 3 Orangen`;
@@ -2465,17 +2482,19 @@ function draw(){
   $("m").innerHTML=(fehler?`<div class="warn" role="alert" style="margin:0 0 18px">${fehler}</div>`:"")+(hinweis?`<div class="ein" role="status"><b>${hinweis}</b></div>`:"")+h;
   auf.forEach(i=>{if($(i))$(i).open=true});
   if(a&&$(a)){$(a).focus({preventScroll:true});if(a==="neu"||a==="link")try{$(a).setSelectionRange(s,s)}catch{}}
-  const j=rolle+G.v+G.nr+hinweis+fehler+ui.v+(o?o.nr:"")+ui.sorte+ui.arch+spiel().auf;if(j!==alt){if(alt)scrollTo(0,0);alt=j}
+  const j=rolle+G.v+G.nr+G.t+hinweis+fehler+ui.v+(o?o.nr:"")+ui.sorte+ui.arch+spiel().auf;if(j!==alt){if(alt)scrollTo(0,0);alt=j}
 }
 const spielSet=x=>store.set("stand","spiel",{namen:namen().map(n=>({...n})),los:!!spiel().los,auf:!!spiel().auf,id:spiel().id||"",...x});
 const sichern=async()=>{const id=spiel().id||"v"+Date.now();await store.set("archiv",id,{zeit:D.archiv[id]?.zeit||Date.now(),namen:namen().map(n=>({...n})),proben:proben().map(p=>({...p})),noten:Object.values(D.noten).map(n=>({nr:n.nr,wer:n.wer,w:[...n.w]}))});return id};
 const gNr=n=>{G.nr=n;G.e=G.w[n]?[...G.w[n]]:Array(7).fill(0)};
 const A={
- rolle(v){rolle=v;merk("spezi-rolle",v);fehler="";draw()},rollenwahl(){rolle="";merk("spezi-rolle","");fehler=hinweis="";ui=leer();draw()},
+ async rolle(v){rolle=v;merk("spezi-rolle",v);fehler=hinweis="";ui=leer();if(v==="sammler")await eigene();draw()},gast(){A.rolle("gast")},rollenwahl(){A.rolle("gast")},
+ gwahl(){hinweis="";G.v="wahl";G.t="";draw()},gfl(v){G.t=v;draw()},gandere(){G.t="";draw()},
+ gein(){G.s[G.nr]=G.t;G.t="";G.v="";hinweis=`Gemerkt. Alle bewerten jetzt Probe ${G.nr}.`;gMerk();draw()},gdoch(){delete G.s[G.nr];G.v="";gMerk();draw()},
  go(v){G.e[+v[0]]=+v[1];gMerk();draw()},gnr(v){hinweis="";gNr(+v);gMerk();draw()},
  gnote(){const n=G.nr;G.w[n]=[...G.e];hinweis=`Probe ${n} gespeichert.`;let k=n;while(k<=SORTEN.length&&G.w[k])k++;gNr(k<=SORTEN.length?k:n);gMerk();draw()},
- gcode(){hinweis=fehler="";G.v="code";gMerk();draw()},gzur(){G.v="";gMerk();draw()},
- gneu(){G={n:"",w:{},nr:1,v:"",e:Array(7).fill(0)};hinweis="";ui=leer();gMerk();draw()},
+ gcode(){hinweis=fehler="";G.v="code";gMerk();draw()},gzur(){G.v=G.t="";gMerk();draw()},
+ gneu(){G={n:"",w:{},s:{},nr:1,v:"",e:Array(7).fill(0),t:""};hinweis="";ui=leer();gMerk();draw()},
  async gkopie(){const b=$("b-gkopie");try{await navigator.clipboard.writeText(gLink());b.textContent="Link kopiert"}catch{b.textContent="Kopieren nicht möglich"}},
  lokal:startLokal,nein(){ui.frage="";draw()},heim(){ui=leer();draw()},namen(){ui=leer();ui.v="namen";draw()},
  weg:v=>tu(()=>spielSet({namen:namen().filter(n=>n.id!==v)})),los:()=>tu(()=>spielSet({los:true})),
@@ -2489,10 +2508,10 @@ const A={
  verw:()=>tu(async()=>{const nr=offen().nr;for(const n of noten(nr))await store.del("noten",`p${nr}-${n.wer}`);await store.del("proben","p"+nr);ui=leer()}),
  aufl:()=>tu(async()=>{const id=await sichern();await spielSet({auf:true,id});ui=leer()}),weiter:()=>tu(async()=>{await spielSet({auf:false});ui=leer()}),deck(){ui.auf++;draw()},
  archiv(){ui=leer();ui.v="archiv";draw()},arch(v){ui.arch=v;ui.auf=3;draw()},archweg:()=>tu(async()=>{await store.del("archiv",ui.arch);ui=leer();ui.v="archiv"}),
- neustart:()=>tu(async()=>{if(!spiel().id)await spielSet({id:await sichern()});for(const c of["noten","proben"])for(const i of Object.keys(D[c]))await store.del(c,i);await spielSet({los:false,auf:false,id:""});ui=leer()}),
+ neustart:()=>tu(async()=>{if(!spiel().id)await spielSet({id:await sichern()});for(const c of["noten","proben"])for(const i of Object.keys(D[c]))await store.del(c,i);await spielSet({los:false,auf:false,id:"",...(rolle==="sammler"?{namen:[]}:{})});ui=leer();if(rolle==="sammler"){G={n:"",w:{},s:{},nr:1,v:"",e:Array(7).fill(0),t:""};gMerk();rolle="gast";merk("spezi-rolle",rolle);hinweis="Neue Verkostung. Die anderen tippen am eigenen Handy auf „Neu beginnen“."}}),
  async kopie(){const b=$("b-kopie");try{await navigator.clipboard.writeText((ui.arch?mitArchiv(ui.arch,rang):rang()).map(x=>`${x.r}. ${x.s.n} (${z(x.m)})`).join("\n"));b.textContent="Kopiert"}catch{b.textContent="Kopieren nicht möglich"}}
 };
-$("m").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b||b.disabled)return;const a=b.dataset.a;if(rolle==="leiter")hinweis="";if(a.startsWith("f-")){ui.frage=a.slice(2);draw()}else A[a](b.dataset.v)});
+$("m").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b||b.disabled)return;const a=b.dataset.a;if(rolle!=="gast"||a==="gnr")hinweis="";if(a.startsWith("f-")){ui.frage=a.slice(2);draw()}else A[a](b.dataset.v)});
 $("m").addEventListener("input",e=>{if(e.target.id==="neu")ui.neu=e.target.value});
 $("m").addEventListener("submit",e=>{e.preventDefault();if(e.target.id==="fl"){const v=$("link").value;return void sammeln(v)}const n=ui.neu.trim();if(!n)return;if(rolle==="gast"){G.n=n;ui.neu="";gMerk();return draw()}if(namen().some(x=>x.n.toLowerCase()===n.toLowerCase())){fehler="Diesen Namen gibt es schon.";return draw()}tu(async()=>{await spielSet({namen:[...namen().map(x=>({...x})),{id:"t"+Date.now().toString(36),n}]});ui.neu=""}).then(()=>$("neu")?.focus())});
 const hot=window.claude?.hot;hot?.snapshot(()=>({ui}));
